@@ -4,10 +4,10 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
-import java.util.jar.JarFile;
 
 public class Bootstrap {
 
@@ -28,7 +28,6 @@ public class Bootstrap {
         // skip if the files are identical
         if (self.exists() && sha256(self).equals(sha256(newJar))) {
             System.out.println("[unsup-launcher] unsup.jar.new matches current jar; skipping update");
-            newJar.delete();
             return;
         }
 
@@ -53,7 +52,6 @@ public class Bootstrap {
         }
 
         oldJar.delete();
-        newJar.delete();
         System.out.println("[unsup-launcher] Applied pending unsup update!");
     }
 
@@ -76,12 +74,11 @@ public class Bootstrap {
             System.err.println("[unsup-launcher] unsup.jar not found at: " + unsupJar.getAbsolutePath());
             return;
         }
-        inst.appendToSystemClassLoaderSearch(new JarFile(unsupJar));
-        Class<?> bootstrap = Class.forName(
-            "com.unascribed.sup.agent.Bootstrap",
-            true,
-            ClassLoader.getSystemClassLoader()
+        URLClassLoader cl = new URLClassLoader(
+            new java.net.URL[]{ unsupJar.toURI().toURL() },
+            Bootstrap.class.getClassLoader()
         );
+        Class<?> bootstrap = cl.loadClass("com.unascribed.sup.agent.Bootstrap");
         Method premain = bootstrap.getMethod("premain", String.class);
         premain.invoke(null, arg);
     }
